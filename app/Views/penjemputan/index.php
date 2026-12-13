@@ -81,8 +81,13 @@ $hariIni = new DateTimeImmutable('today');
                                 </td>
                                 <td>
                                     <?= nl2br(esc($row['alamat_jemput'])) ?>
-                                    <a href="https://www.google.com/maps/search/?api=1&query=<?= urlencode($row['alamat_jemput']) ?>" target="_blank" rel="noopener" class="text-decoration-none ms-1" title="Buka peta"><i class="fas fa-map-marker-alt"></i></a>
-                                    <?php if (!empty($row['patokan_jemput'])): ?><br><small class="text-muted">Patokan: <?= esc($row['patokan_jemput']) ?></small><?php endif ?>
+                                    <?php $titik = \App\Libraries\Mobile\GeoPoint::fromRow($row, 'patokan_jemput'); $patokan = \App\Libraries\Mobile\GeoPoint::stripLandmark($row['patokan_jemput'] ?? ''); ?>
+                                    <?php if ($titik): ?>
+                                        <br><a href="<?= esc(\App\Libraries\Mobile\GeoPoint::mapsUrl($titik), 'attr') ?>" target="_blank" rel="noopener" class="btn btn-outline-success btn-sm mt-1"><i class="fas fa-map-marker-alt me-1"></i> Buka di Google Maps</a>
+                                    <?php else: ?>
+                                        <a href="https://www.google.com/maps/search/?api=1&query=<?= urlencode($row['alamat_jemput']) ?>" target="_blank" rel="noopener" class="text-decoration-none ms-1" title="Cari alamat di peta (pelanggan belum menandai titik)"><i class="fas fa-map-marker-alt"></i></a>
+                                    <?php endif ?>
+                                    <?php if ($patokan !== ''): ?><br><small class="text-muted">Patokan: <?= esc($patokan) ?></small><?php endif ?>
                                     <?php if ($row['catatan']): ?><br><small class="text-muted">Catatan: <?= esc($row['catatan']) ?></small><?php endif ?>
                                     <?php if ($row['alasan_penolakan']): ?><br><small class="text-danger">Alasan: <?= esc($row['alasan_penolakan']) ?></small><?php endif ?>
                                 </td>

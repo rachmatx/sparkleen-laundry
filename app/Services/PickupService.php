@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Libraries\Mobile\ApiProblem;
 use App\Libraries\Mobile\CustomerOrders;
+use App\Libraries\Mobile\GeoPoint;
 
 final class PickupService
 {
@@ -54,11 +55,11 @@ final class PickupService
         return $this->atomic(function ($db) use ($customerId, $serviceId, $weight, $address, $addressId, $note, $slot, $scheduled) {
             $customer = $db->query('SELECT * FROM tb_pelanggan WHERE id_pelanggan = ? FOR UPDATE', [$customerId])->getRowArray();
             if (!$customer || !(int) $customer['is_aktif']) throw new ApiProblem('AUTH_INVALID_TOKEN', 'Akun tidak aktif.', 401);
-            $landmark=null;
+            $landmark=null; $point=null;
             if ($addressId!==null) {
                 $saved=$db->table('tb_alamat_pelanggan')->where('id_alamat',$addressId)->where('id_pelanggan',$customerId)->get()->getRowArray();
                 if (!$saved) throw new ApiProblem('NOT_FOUND','Alamat tidak ditemukan.',404);
-                $address=$saved['alamat']; $landmark=$saved['patokan'];
+                $address=$saved['alamat']; $landmark=$saved['patokan']; $point=GeoPoint::fromRow($saved, 'patokan');
                 if (mb_strlen(trim($address))<10) $this->invalid('id_alamat','Lengkapi alamat sebelum mengajukan jemput.');
             }
             $active = $db->query("SELECT id_permintaan FROM tb_permintaan_jemput WHERE active_customer_id = ? FOR UPDATE", [$customerId])->getRowArray();
@@ -67,7 +68,8 @@ final class PickupService
             if (!$service) $this->invalid('id_layanan', 'Layanan tidak tersedia.');
             $estimate = (int) round((float) $service['harga_per_kg'] * $weight);
             if ($estimate > 99999999) $this->invalid('berat_perkiraan', 'Estimasi biaya melebihi batas transaksi. Hubungi outlet.');
-            $db->table('tb_permintaan_jemput')->insert([
+            $snapshot = GeoPoint::hasColumns('tb_permintaan_jemput') ? ['latitude' => $point['latitude'] ?? null, 'longitude' => $point['longitude'] ?? null] : [];
+            $db->table('tb_permintaan_jemput')->insert($snapshot + [
                 'id_pelanggan' => $customerId, 'active_customer_id' => $customerId,
                 'id_layanan' => $serviceId, 'nama_layanan' => $service['nama_layanan'],
                 'berat_perkiraan' => $weight, 'estimasi_harga' => $estimate,
@@ -185,6 +187,7 @@ final class PickupService
 
     private function dto(array $row): array
     {
+        $point = GeoPoint::fromRow($row, 'patokan_jemput');
         return [
             'id_permintaan' => (int) $row['id_permintaan'], 'status' => $row['status'],
             'id_layanan' => (int) $row['id_layanan'], 'nama_layanan' => $row['nama_layanan'],
@@ -193,6 +196,7 @@ final class PickupService
             'tgl_jemput' => CustomerOrders::iso($row['tgl_jemput']), 'slot_jemput' => $row['slot_jemput'],
             'catatan' => $row['catatan'], 'id_transaksi' => $row['id_transaksi'] === null ? null : (int) $row['id_transaksi'],
             'alasan_penolakan' => $row['alasan_penolakan'], 'created_at' => CustomerOrders::iso($row['created_at']),
+            'latitude' => $point['latitude'] ?? null, 'longitude' => $point['longitude'] ?? null,
         ];
     }
 }
