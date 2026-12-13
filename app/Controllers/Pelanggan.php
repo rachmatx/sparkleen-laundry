@@ -94,6 +94,18 @@ class Pelanggan extends BaseController
             'alamat'         => $this->request->getPost('alamat'),
         ];
 
+        // PIN login aplikasi Sparkleen (opsional; kosong = pelanggan
+        // aktivasi sendiri di aplikasi). Disimpan sebagai hash.
+        $pin = trim((string) $this->request->getPost('pin'));
+        if ($pin !== '') {
+            if (!preg_match('/^[0-9]{6}$/D', $pin)) {
+                session()->setFlashdata('errors', ['PIN harus 6 digit angka.']);
+                return redirect()->to('/pelanggan/create')->withInput();
+            }
+            $data['pin_hash']   = password_hash($pin, PASSWORD_DEFAULT);
+            $data['pin_set_at'] = date('Y-m-d H:i:s');
+        }
+
         if (!$this->pelangganModel->save($data)) {
             session()->setFlashdata('errors', $this->pelangganModel->errors());
             return redirect()->to('/pelanggan/create')->withInput();
@@ -135,6 +147,17 @@ class Pelanggan extends BaseController
             'no_telp'        => $this->request->getPost('no_telp'),
             'alamat'         => $this->request->getPost('alamat'),
         ];
+
+        // PIN login aplikasi Sparkleen: kosong = PIN lama tidak diubah.
+        $pin = trim((string) $this->request->getPost('pin'));
+        if ($pin !== '') {
+            if (!preg_match('/^[0-9]{6}$/D', $pin)) {
+                session()->setFlashdata('errors', ['PIN harus 6 digit angka.']);
+                return redirect()->to('/pelanggan/edit/' . $id)->withInput();
+            }
+            $data['pin_hash']   = password_hash($pin, PASSWORD_DEFAULT);
+            $data['pin_set_at'] = date('Y-m-d H:i:s');
+        }
 
         if (!$this->pelangganModel->save($data)) {
             session()->setFlashdata('errors', $this->pelangganModel->errors());
@@ -221,7 +244,7 @@ class Pelanggan extends BaseController
                   ->groupEnd();
         }
 
-        $items = $query->findAll(100);
+        $items = $query->select('id_pelanggan, kode_pelanggan, nama_pelanggan, no_telp, alamat, poin, total_transaksi, is_aktif, created_at, updated_at')->findAll(100);
         $level = $this->level;
 
         return $this->response->setJSON([

@@ -17,9 +17,17 @@ class Penjemputan extends BaseController
         if ($status === 'aktif') $query->whereIn('r.status', PickupService::ACTIVE);
         elseif ($status !== 'semua') $query->where('r.status', $status);
         $total = (clone $query)->countAllResults();
+        $db = db_connect();
+        $counts = [
+            'aktif'    => $db->table('tb_permintaan_jemput')->whereIn('status', PickupService::ACTIVE)->countAllResults(),
+            'menunggu' => $db->table('tb_permintaan_jemput')->where('status', 'menunggu')->countAllResults(),
+            'diproses' => $db->table('tb_permintaan_jemput')->where('status', 'diproses')->countAllResults(),
+            'hari_ini' => $db->table('tb_permintaan_jemput')->whereIn('status', PickupService::ACTIVE)
+                ->where('DATE(tgl_jemput)', date('Y-m-d'))->countAllResults(),
+        ];
         $rows = $query->orderBy('r.tgl_jemput', 'ASC')->orderBy('r.id_permintaan', 'ASC')->get(20, ($page - 1) * 20)->getResultArray();
         $data = ['title' => 'Antrean Penjemputan', 'activeMenu' => 'penjemputan', 'rows' => $rows,
-            'status' => $status, 'page' => $page, 'lastPage' => max(1, (int) ceil($total / 20)),
+            'status' => $status, 'counts' => $counts, 'total' => $total, 'page' => $page, 'lastPage' => max(1, (int) ceil($total / 20)),
             'canEdit' => in_array(session()->get('level'), ['admin', 'kasir'], true)];
         return view('backend/template/header', $data) . view('backend/template/sidebar', $data)
             . view('penjemputan/index', $data) . view('backend/template/footer');

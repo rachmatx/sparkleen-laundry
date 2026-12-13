@@ -36,6 +36,14 @@
                         <div class="form-text">Harus diawali dengan 08 atau 62, panjang 9-14 digit.</div>
                     </div>
                     <div class="mb-3">
+                        <label class="form-label fw-semibold">PIN Login Aplikasi</label>
+                        <input type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6"
+                               oninput="this.value = this.value.replace(/[^0-9]/g, '')"
+                               class="form-control" name="pin" autocomplete="new-password"
+                               placeholder="6 digit angka">
+                        <div class="form-text">Untuk login di aplikasi Sparkleen bersama nomor telepon. Kosongkan bila pelanggan akan aktivasi PIN sendiri di aplikasi.</div>
+                    </div>
+                    <div class="mb-3">
                         <label class="form-label fw-semibold">Alamat <span class="text-danger">*</span></label>
                         <textarea class="form-control" name="alamat" rows="3"
                                   placeholder="Masukkan alamat lengkap" required></textarea>

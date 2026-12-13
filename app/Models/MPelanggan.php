@@ -11,7 +11,7 @@ class MPelanggan extends Model
 
     protected $allowedFields = [
         'kode_pelanggan', 'nama_pelanggan', 'no_telp',
-        'alamat', 'poin', 'total_transaksi', 'is_aktif'
+        'alamat', 'poin', 'total_transaksi', 'is_aktif', 'pin_hash', 'pin_set_at'
     ];
 
     protected $useTimestamps = true;
