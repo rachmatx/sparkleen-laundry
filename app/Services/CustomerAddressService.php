@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Libraries\Mobile\ApiProblem;
+use App\Libraries\Mobile\GeoPoint;
 final class CustomerAddressService
 {
     private function text(mixed $value, string $field, int $min, int $max): string
@@ -22,7 +23,9 @@ final class CustomerAddressService
     }
     private function dto(array $r): array
     {
-        return ['id_alamat' => (int) $r['id_alamat'], 'label' => $r['label'], 'alamat' => $r['alamat'], 'patokan' => $r['patokan'], 'is_default' => $r['utama_pelanggan_id'] !== null];
+        $point = GeoPoint::fromRow($r, 'patokan');
+        return ['id_alamat' => (int) $r['id_alamat'], 'label' => $r['label'], 'alamat' => $r['alamat'], 'patokan' => $r['patokan'], 'is_default' => $r['utama_pelanggan_id'] !== null,
+            'latitude' => $point['latitude'] ?? null, 'longitude' => $point['longitude'] ?? null];
     }
     private function makeDefault($db, int $customer, int $id): void
     {
@@ -91,7 +94,25 @@ final class CustomerAddressService
             throw new ApiProblem('VALIDATION_ERROR', 'Pilihan alamat utama tidak valid.', 422, ['is_default' => ['Gunakan true atau false.']]);
         }
         $landmark = $this->text($data['patokan'] ?? '', 'patokan', 0, 255);
-        return ['label' => $this->text($data['label'] ?? null, 'label', 1, 40), 'alamat' => $this->text($data['alamat'] ?? null, 'alamat', 10, 1000), 'patokan' => $landmark === '' ? null : $landmark];
+        $values = ['label' => $this->text($data['label'] ?? null, 'label', 1, 40), 'alamat' => $this->text($data['alamat'] ?? null, 'alamat', 10, 1000), 'patokan' => $landmark === '' ? null : $landmark];
+        if (GeoPoint::hasColumns('tb_alamat_pelanggan')) {
+            $values += $this->point($data);
+        }
+        return $values;
+    }
+    /** latitude/longitude opsional, diisi berpasangan; null keduanya menghapus titik. */
+    private function point(array $data): array
+    {
+        $lat = $data['latitude'] ?? null;
+        $lng = $data['longitude'] ?? null;
+        if ($lat === null && $lng === null) {
+            return ['latitude' => null, 'longitude' => null];
+        }
+        $number = static fn ($v) => is_int($v) || is_float($v);
+        if (!$number($lat) || !$number($lng) || !GeoPoint::valid($lat, $lng)) {
+            throw new ApiProblem('VALIDATION_ERROR', 'Periksa titik lokasi.', 422, ['latitude' => ['Isi latitude (-90..90) dan longitude (-180..180) berpasangan, atau kosongkan keduanya.']]);
+        }
+        return GeoPoint::of($lat, $lng);
     }
     public function get(int $customer, int $id): array
     {
@@ -117,7 +138,8 @@ final class CustomerAddressService
     {
         return $this->atomic($customer, function ($db) use ($customer, $id, $data) {
             $old = $this->row($db, $customer, $id);
-            $values = $this->values(array_replace($old, ['patokan' => $old['patokan'] ?? ''], $data));
+            $point = GeoPoint::of($old['latitude'] ?? null, $old['longitude'] ?? null);
+            $values = $this->values(array_replace($old, ['patokan' => $old['patokan'] ?? '', 'latitude' => $point['latitude'] ?? null, 'longitude' => $point['longitude'] ?? null], $data));
             $db->table('tb_alamat_pelanggan')->where('id_alamat', $id)->where('id_pelanggan', $customer)->update($values + ['updated_at' => date('Y-m-d H:i:s')]);
             if (($data['is_default'] ?? false) === true) {
                 $this->makeDefault($db, $customer, $id);

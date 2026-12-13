@@ -195,7 +195,7 @@
                             <?php foreach($transaksiTerbaru as $t): ?>
                             <tr>
                                 <td>
-                                    <a href="<?= base_url('/transaksi/detail/<?= $t['id_transaksi'] ?? '#' ?>') ?>"
+                                    <a href="<?= isset($t['id_transaksi']) ? base_url('/transaksi/detail/' . (int) $t['id_transaksi']) : '#' ?>"
                                        class="text-decoration-none">
                                         <code><?= $t['no_nota'] ?></code>
                                     </a>

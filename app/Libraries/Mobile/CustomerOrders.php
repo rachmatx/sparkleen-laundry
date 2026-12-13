@@ -40,8 +40,10 @@ final class CustomerOrders
     public function listing(int $customerId, string $scope, int $page, int $perPage): array
     {
         $total = $this->scoped($customerId, $scope)->countAllResults();
-        $rows = $this->scoped($customerId, $scope)->orderBy('t.id_transaksi', 'DESC')->get($perPage, ($page - 1) * $perPage)->getResultArray();
-        return ['items' => array_map(fn ($row) => $this->summary($row), $rows),
+        $rows = $this->scoped($customerId, $scope)
+            ->select('(SELECT COALESCE(SUM(p.nominal_bayar), 0) FROM tb_pembayaran p WHERE p.id_transaksi = t.id_transaksi) AS total_dibayar', false)
+            ->orderBy('t.id_transaksi', 'DESC')->get($perPage, ($page - 1) * $perPage)->getResultArray();
+        return ['items' => array_map(fn ($row) => $this->summary($row) + $this->paymentSummary($row), $rows),
             'meta' => ['page' => $page, 'per_page' => $perPage, 'total' => $total, 'last_page' => max(1, (int) ceil($total / $perPage))]];
     }
 
@@ -61,6 +63,13 @@ final class CustomerOrders
             'tgl_masuk' => self::iso($row['tgl_masuk']), 'tgl_selesai_estimasi' => self::iso($row['tgl_selesai_estimasi']),
             'total_berat' => (float) $row['total_berat'], 'grand_total' => self::money($row['grand_total']),
             'status' => $status, 'status_label' => self::LABELS[$status] ?? 'Status belum tersedia'];
+    }
+
+    /** Status bayar di item daftar, supaya app bisa menandai pesanan yang belum lunas. */
+    private function paymentSummary(array $row): array
+    {
+        return ['status_pembayaran' => $row['status_pembayaran'] ?? 'belum',
+            'sisa_tagihan' => max(0, self::money($row['grand_total']) - self::money($row['total_dibayar'] ?? 0))];
     }
 
     public function items(int $id): array
@@ -112,6 +121,8 @@ final class CustomerOrders
     public static function outlet(): array
     {
         $config = config('Outlet');
-        return ['nama' => $config->nama, 'no_wa' => $config->noWa, 'alamat' => $config->alamat, 'jam_buka' => $config->jamBuka, 'jam_tutup' => $config->jamTutup];
+        $point = GeoPoint::of(trim((string) ($config->latitude ?? '')), trim((string) ($config->longitude ?? '')));
+        return ['nama' => $config->nama, 'no_wa' => $config->noWa, 'alamat' => $config->alamat, 'jam_buka' => $config->jamBuka, 'jam_tutup' => $config->jamTutup,
+            'latitude' => $point['latitude'] ?? null, 'longitude' => $point['longitude'] ?? null];
     }
 }
