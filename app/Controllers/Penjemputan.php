@@ -26,9 +26,20 @@ class Penjemputan extends BaseController
                 ->where('DATE(tgl_jemput)', date('Y-m-d'))->countAllResults(),
         ];
         $rows = $query->orderBy('r.tgl_jemput', 'ASC')->orderBy('r.id_permintaan', 'ASC')->get(20, ($page - 1) * 20)->getResultArray();
+        foreach ($rows as &$row) {
+            // Ongkir yang belum terhitung saat permintaan dibuat (mis. titik outlet baru diatur) dihitung ulang untuk kasir.
+            if (array_key_exists('jenis_antar', $row) && $row['ongkir'] === null && in_array($row['status'], PickupService::ACTIVE, true)) {
+                $quote = PickupService::quoteFor($row);
+                $row['ongkir_saran'] = $quote['ongkir'];
+                $row['jarak_saran'] = $quote['jarak_km'];
+            }
+        }
+        unset($row);
+        $outletNames = \App\Libraries\Outlets::ready() ? \App\Libraries\Outlets::names() : [];
         $data = ['title' => 'Antrean Penjemputan', 'activeMenu' => 'penjemputan', 'rows' => $rows,
             'status' => $status, 'counts' => $counts, 'total' => $total, 'page' => $page, 'lastPage' => max(1, (int) ceil($total / 20)),
-            'canEdit' => in_array(session()->get('level'), ['admin', 'kasir'], true)];
+            'canEdit' => in_array(session()->get('level'), ['admin', 'kasir'], true),
+            'outletNames' => count($outletNames) > 1 ? $outletNames : []];
         return view('backend/template/header', $data) . view('backend/template/sidebar', $data)
             . view('penjemputan/index', $data) . view('backend/template/footer');
     }

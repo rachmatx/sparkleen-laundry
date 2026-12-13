@@ -79,7 +79,8 @@ final class DeliveryService
             }
             $this->assertNoOnlinePayment($db, $orderId);
             $point = GeoPoint::fromRow($address, 'patokan');
-            $quote = DeliveryFee::quote('antar', $point);
+            // Diantar dari cabang tempat cucian berada.
+            $quote = DeliveryFee::quote('antar', $point, \App\Libraries\Outlets::find(isset($order['id_outlet']) ? (int) $order['id_outlet'] : null));
             $id = $this->insert($db, [
                 'id_transaksi' => $orderId, 'id_pelanggan' => $customerId, 'jenis_antar' => 'antar',
                 'alamat' => $address['alamat'], 'patokan' => $address['patokan'], 'point' => $point,
@@ -151,6 +152,14 @@ final class DeliveryService
                 $updates['status'] = 'dijadwalkan';
                 if ($row['ongkir'] === null) {
                     $fee = $data['ongkir'] ?? null;
+                    if ($fee === null) {
+                        // Titik outlet mungkin baru diatur setelah permintaan dibuat: coba hitung ulang.
+                        $point = GeoPoint::of($row['latitude'], $row['longitude']);
+                        $quote = DeliveryFee::quote($row['jenis_antar'] === 'jemput_antar' ? 'antar' : $row['jenis_antar'], $point,
+                            \App\Libraries\Outlets::find(isset($order['id_outlet']) ? (int) $order['id_outlet'] : null));
+                        $fee = $quote['ongkir'];
+                        if ($fee !== null) $updates['jarak_km'] = $quote['jarak_km'];
+                    }
                     if (!is_int($fee) || $fee < 0 || $fee > 1000000) {
                         $this->invalid('ongkir', 'Isi ongkir antar (Rp) karena titik lokasi pelanggan/outlet belum ada.');
                     }

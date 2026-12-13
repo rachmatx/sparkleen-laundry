@@ -86,6 +86,12 @@
                 <?php endif; ?>
                 <?php if (in_array(session()->get('level'), ['admin', 'pemilik'])): ?>
                 <li class="nav-item">
+                    <a href="<?= base_url('/outlet') ?>" class="nav-link <?= ($activeMenu ?? '') == 'outlet' ? 'active' : '' ?>">
+                        <i class="nav-icon fas fa-store"></i>
+                        <p>Outlet &amp; Cabang</p>
+                    </a>
+                </li>
+                <li class="nav-item">
                     <a href="<?= base_url('/karyawan') ?>" class="nav-link <?= ($activeMenu ?? '') == 'karyawan' ? 'active' : '' ?>">
                         <i class="nav-icon fas fa-id-badge"></i>
                         <p>Karyawan</p>

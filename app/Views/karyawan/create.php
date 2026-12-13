@@ -91,6 +91,8 @@
                         </div>
                     </div>
 
+                    <?= view('karyawan/_outlet_select', ['selected' => old('id_outlet')]) ?>
+
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Gaji Pokok</label>
                         <div class="input-group">

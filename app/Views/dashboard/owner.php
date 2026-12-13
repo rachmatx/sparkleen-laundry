@@ -110,6 +110,67 @@ $growthPositive = $growthNominal >= 0;
     </div>
 </div>
 
+<!-- ═══ Ringkasan per Cabang ══════════════════════════════════════════════════ -->
+<?php if (!empty($ringkasanCabang)): ?>
+<?php $omzetSemua = max(1, array_sum(array_column($ringkasanCabang, 'omzet_bulan_ini'))); ?>
+<div class="row mb-3">
+    <div class="col-12">
+        <div class="card card-outline card-primary">
+            <div class="card-header d-flex align-items-center">
+                <h3 class="card-title mb-0"><i class="fas fa-store me-2"></i>Outlet &amp; cabang · <?= esc($bulanIni) ?></h3>
+                <a href="<?= base_url('/outlet') ?>" class="btn btn-outline-primary btn-sm ms-auto">Kelola cabang</a>
+                <a href="<?= base_url('/outlet/create') ?>" class="btn btn-primary btn-sm ms-2"><i class="fas fa-plus me-1"></i> Tambah</a>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Outlet</th>
+                                <th class="text-end">Omzet bulan ini</th>
+                                <th class="text-center">Nota bln ini</th>
+                                <th class="text-center">Hari ini</th>
+                                <th class="text-center">Pesanan aktif</th>
+                                <th class="text-center">Jemput aktif</th>
+                                <th class="text-center">Karyawan</th>
+                                <th class="text-center">Titik peta</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        <?php foreach ($ringkasanCabang as $c): $share = (int) round($c['omzet_bulan_ini'] * 100 / $omzetSemua); ?>
+                            <tr class="<?= $c['is_aktif'] ? '' : 'text-secondary' ?>">
+                                <td>
+                                    <strong><?= esc($c['nama']) ?></strong>
+                                    <?php if ($c['is_utama']): ?><span class="badge text-bg-primary ms-1">Utama</span><?php endif; ?>
+                                    <?php if (!$c['is_aktif']): ?><span class="badge text-bg-secondary ms-1">Nonaktif</span><?php endif; ?>
+                                    <div class="progress mt-1" style="height:4px" title="<?= $share ?>% omzet bulan ini">
+                                        <div class="progress-bar" style="width: <?= $share ?>%"></div>
+                                    </div>
+                                </td>
+                                <td class="text-end text-nowrap">Rp <?= number_format((int) $c['omzet_bulan_ini'], 0, ',', '.') ?></td>
+                                <td class="text-center"><?= (int) $c['transaksi_bulan_ini'] ?></td>
+                                <td class="text-center"><?= (int) $c['transaksi_hari_ini'] ?></td>
+                                <td class="text-center"><?= (int) $c['pesanan_aktif'] ?></td>
+                                <td class="text-center"><?= (int) $c['jemput_aktif'] ?></td>
+                                <td class="text-center"><?= (int) $c['karyawan'] ?></td>
+                                <td class="text-center">
+                                    <?php if ($c['latitude'] !== null): ?>
+                                        <i class="fas fa-check-circle text-success" title="Sudah diatur"></i>
+                                    <?php elseif ($c['id_outlet'] !== null): ?>
+                                        <a href="<?= base_url('/outlet/edit/' . $c['id_outlet']) ?>" class="badge text-bg-warning text-decoration-none">Atur titik</a>
+                                    <?php endif; ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
+
 <!-- ═══ Grafik Pendapatan 7 Hari ══════════════════════════════════════════════ -->
 <div class="row mb-3">
     <div class="col-md-8">

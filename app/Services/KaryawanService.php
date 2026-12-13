@@ -63,6 +63,12 @@ class KaryawanService
             'gaji_pokok'    => $postData['gaji_pokok'] ?? 0,
         ];
 
+        if (\App\Libraries\Outlets::linked('tb_karyawan') && array_key_exists('id_outlet', $postData)) {
+            $outletId = (int) $postData['id_outlet'];
+            $outlet = $outletId > 0 ? \App\Libraries\Outlets::find($outletId) : null;
+            $data['id_outlet'] = $outlet && $outlet['is_aktif'] ? $outlet['id_outlet'] : null;
+        }
+
         if ($isNew) {
             $data['id_karyawan'] = null;
         } else {

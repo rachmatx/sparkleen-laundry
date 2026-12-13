@@ -88,6 +88,7 @@ $hariIni = new DateTimeImmutable('today');
                                         <a href="https://www.google.com/maps/search/?api=1&query=<?= urlencode($row['alamat_jemput']) ?>" target="_blank" rel="noopener" class="text-decoration-none ms-1" title="Cari alamat di peta (pelanggan belum menandai titik)"><i class="fas fa-map-marker-alt"></i></a>
                                     <?php endif ?>
                                     <?php if ($patokan !== ''): ?><br><small class="text-muted">Patokan: <?= esc($patokan) ?></small><?php endif ?>
+                                    <?php if (!empty($outletNames) && !empty($row['id_outlet']) && isset($outletNames[(int) $row['id_outlet']])): ?><br><span class="badge text-bg-light border"><i class="fas fa-store me-1"></i><?= esc($outletNames[(int) $row['id_outlet']]) ?></span><?php endif ?>
                                     <?php if ($row['catatan']): ?><br><small class="text-muted">Catatan: <?= esc($row['catatan']) ?></small><?php endif ?>
                                     <?php if ($row['alasan_penolakan']): ?><br><small class="text-danger">Alasan: <?= esc($row['alasan_penolakan']) ?></small><?php endif ?>
                                 </td>
@@ -99,8 +100,10 @@ $hariIni = new DateTimeImmutable('today');
                                     <small class="text-muted">
                                         <?php if (isset($row['ongkir']) && $row['ongkir'] !== null): ?>
                                             <?= isset($row['jarak_km']) && $row['jarak_km'] !== null ? esc(\App\Libraries\Mobile\DeliveryFee::billedKm((float) $row['jarak_km'])) . ' km · ' : '' ?>ongkir Rp <?= number_format((int) $row['ongkir'], 0, ',', '.') ?>
+                                        <?php elseif (isset($row['ongkir_saran'])): ?>
+                                            <?= esc(\App\Libraries\Mobile\DeliveryFee::billedKm((float) $row['jarak_saran'])) ?> km · ongkir Rp <?= number_format((int) $row['ongkir_saran'], 0, ',', '.') ?>
                                         <?php elseif (array_key_exists('jenis_antar', $row)): ?>
-                                            ongkir ditentukan kasir
+                                            <span class="text-warning-emphasis" title="Titik pelanggan atau titik outlet belum ada">ongkir diisi kasir</span>
                                         <?php endif ?>
                                     </small>
                                 </td>
@@ -121,7 +124,9 @@ $hariIni = new DateTimeImmutable('today');
                                                 data-action="<?= site_url('penjemputan/' . (int) $row['id_permintaan'] . '/konfirmasi') ?>"
                                                 data-nama="<?= esc($row['nama_pelanggan']) ?>"
                                                 data-perkiraan="<?= esc(number_format((float) $row['berat_perkiraan'], 2, ',', '.')) ?>"
-                                                data-ongkir="<?= isset($row['ongkir']) && $row['ongkir'] !== null ? (int) $row['ongkir'] : '' ?>"
+                                                <?php $ongkirAuto = isset($row['ongkir']) && $row['ongkir'] !== null ? (int) $row['ongkir'] : (isset($row['ongkir_saran']) ? (int) $row['ongkir_saran'] : null); ?>
+                                                data-ongkir="<?= $ongkirAuto === null ? '' : number_format($ongkirAuto, 0, ',', '.') ?>"
+                                                data-ongkir-auto="<?= $ongkirAuto === null ? '0' : '1' ?>"
                                                 data-jenis="<?= esc(\App\Libraries\Mobile\DeliveryFee::LABELS[$row['jenis_antar'] ?? 'jemput'] ?? '') ?>">
                                             <i class="fas fa-receipt"></i>
                                         </button>
@@ -182,9 +187,9 @@ $hariIni = new DateTimeImmutable('today');
                         <label class="form-label fw-semibold" for="ongkirTerima">Ongkir <span id="terimaJenis" class="text-muted fw-normal"></span></label>
                         <div class="input-group">
                             <span class="input-group-text">Rp</span>
-                            <input type="text" id="ongkirTerima" name="ongkir" class="form-control" inputmode="numeric" pattern="[0-9.]*" placeholder="0">
+                            <input type="text" id="ongkirTerima" name="ongkir" class="form-control" inputmode="numeric" pattern="[0-9.]*" placeholder="Isi ongkir">
                         </div>
-                        <div class="form-text">Terisi otomatis dari jarak titik pelanggan ke outlet. Ongkir masuk ke total nota.</div>
+                        <div class="form-text" id="ongkirHint">Terisi otomatis dari jarak titik pelanggan ke outlet. Ongkir masuk ke total nota.</div>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -225,7 +230,14 @@ $hariIni = new DateTimeImmutable('today');
         document.getElementById('formTerima').action = btn.dataset.action;
         document.getElementById('terimaNama').textContent = btn.dataset.nama;
         document.getElementById('terimaPerkiraan').textContent = btn.dataset.perkiraan;
-        document.getElementById('ongkirTerima').value = btn.dataset.ongkir || '';
+        const ongkir = document.getElementById('ongkirTerima');
+        const auto = btn.dataset.ongkirAuto === '1';
+        ongkir.value = btn.dataset.ongkir || '';
+        ongkir.required = !auto;
+        document.getElementById('ongkirHint').innerHTML = auto
+            ? 'Terisi otomatis dari jarak titik pelanggan ke outlet (dibulatkan ke bawah per km). Ongkir masuk ke total nota.'
+            : '<span class="text-warning-emphasis"><i class="fas fa-exclamation-triangle me-1"></i>Titik pelanggan atau titik outlet belum ada, jadi ongkir tidak bisa dihitung otomatis. Isi manual (isi 0 bila gratis).</span>'
+              + <?= json_encode(in_array(session()->get('level'), ['admin', 'pemilik'], true) ? ' <a href="' . site_url('outlet') . '">Atur titik outlet</a>.' : '') ?>;
         document.getElementById('terimaJenis').textContent = btn.dataset.jenis ? '(' + btn.dataset.jenis + ')' : '';
     });
     document.getElementById('modalTolak').addEventListener('show.bs.modal', function (e) {

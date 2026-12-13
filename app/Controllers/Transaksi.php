@@ -177,7 +177,7 @@ class Transaksi extends BaseController
         
         // Panggil Service untuk memproses transaksi
         $result = $this->transaksiService->prosesTransaksiBaru(
-            $this->request->getPost(), 
+            array_diff_key((array) $this->request->getPost(), ['id_outlet' => true]), // cabang = penempatan kasir
             $id_kasir, 
             $items, 
             $pelanggan

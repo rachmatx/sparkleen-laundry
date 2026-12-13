@@ -6,6 +6,7 @@ use App\Libraries\Mobile\ApiProblem;
 use App\Libraries\Mobile\CustomerOrders;
 use App\Libraries\Mobile\DeliveryFee;
 use App\Libraries\Mobile\GeoPoint;
+use App\Libraries\Outlets;
 
 final class PickupService
 {
@@ -72,9 +73,14 @@ final class PickupService
             $estimate = (int) round((float) $service['harga_per_kg'] * $weight);
             if ($estimate > 99999999) $this->invalid('berat_perkiraan', 'Estimasi biaya melebihi batas transaksi. Hubungi outlet.');
             $snapshot = GeoPoint::hasColumns('tb_permintaan_jemput') ? ['latitude' => $point['latitude'] ?? null, 'longitude' => $point['longitude'] ?? null] : [];
+            // Permintaan ditangani cabang aktif terdekat dari titik pelanggan (atau outlet utama).
+            $outlet = Outlets::nearest($point);
+            if ($outlet['id_outlet'] !== null && Outlets::linked('tb_permintaan_jemput')) {
+                $snapshot['id_outlet'] = $outlet['id_outlet'];
+            }
             if (DeliveryService::ready()) {
                 // Ongkir resmi dihitung server; jarak_km/ongkir dari app hanya perkiraan.
-                $snapshot += ['jenis_antar' => $mode] + DeliveryFee::quote($mode, $point);
+                $snapshot += ['jenis_antar' => $mode] + DeliveryFee::quote($mode, $point, $outlet);
             }
             $db->table('tb_permintaan_jemput')->insert($snapshot + [
                 'id_pelanggan' => $customerId, 'active_customer_id' => $customerId,
@@ -156,13 +162,20 @@ final class PickupService
                 $weight = $this->weight($data['berat_aktual'] ?? null, 'berat_aktual');
                 $delivery = DeliveryService::ready();
                 $fee = $delivery ? ($data['ongkir'] ?? null) : 0;
-                if ($fee === null) $fee = $row['ongkir'] === null ? 0 : (int) $row['ongkir'];
+                if ($fee === null && $row['ongkir'] !== null) $fee = (int) $row['ongkir'];
+                if ($fee === null) {
+                    // Ongkir belum terhitung saat permintaan dibuat (mis. titik outlet belum diatur): hitung ulang sekarang.
+                    $quote = self::quoteFor($row);
+                    if ($quote['ongkir'] === null) $this->invalid('ongkir', 'Titik lokasi pelanggan atau outlet belum ada, jadi ongkir tidak bisa dihitung otomatis. Isi ongkir (isi 0 bila gratis).');
+                    $fee = $quote['ongkir'];
+                    $updates['jarak_km'] = $quote['jarak_km'];
+                }
                 if (!is_int($fee) || $fee < 0 || $fee > 1000000) $this->invalid('ongkir', 'Ongkir harus antara Rp0 dan Rp1.000.000.');
                 $service = $db->table('tb_layanan')->where('id_layanan', $row['id_layanan'])->where('is_aktif', 1)->get()->getRowArray();
                 if (!$service) $this->invalid('id_layanan', 'Layanan sudah tidak tersedia. Tolak permintaan dan hubungi pelanggan.');
                 if ($weight * (float) $service['harga_per_kg'] > 99999999) $this->invalid('berat_aktual', 'Total biaya melebihi batas transaksi.');
                 $result = (new TransaksiService())->prosesTransaksiBaru([
-                    'poin_ditebus' => 0, 'ongkir' => $fee,
+                    'poin_ditebus' => 0, 'ongkir' => $fee, 'id_outlet' => isset($row['id_outlet']) ? (int) $row['id_outlet'] : null,
                     'tgl_selesai_estimasi' => date('Y-m-d H:i:s', strtotime('+' . max(0, (int) $service['estimasi_hari']) . ' days')),
                 ], $employeeId, [['id_layanan' => $row['id_layanan'], 'berat' => $weight]], $customer);
                 if (!$result['success']) throw new \RuntimeException('Unable to create pickup transaction.');
@@ -183,6 +196,18 @@ final class PickupService
             (new CustomerNotificationService())->publish((int)$row['id_pelanggan'], 'pickup:'.$id.':'.$updates['status'], 'pickup', $label, 'Buka riwayat penjemputan untuk melihat rincian terbaru.', 'pickup', $id);
             return $this->get($id);
         });
+    }
+
+    /**
+     * Perkiraan ongkir terbaru untuk permintaan (titik pelanggan → outlet yang menangani).
+     *
+     * @return array{jarak_km: float|null, ongkir: int|null}
+     */
+    public static function quoteFor(array $row): array
+    {
+        $point = GeoPoint::fromRow($row, 'patokan_jemput');
+        $outlet = Outlets::find(isset($row['id_outlet']) ? (int) $row['id_outlet'] : null) ?? Outlets::nearest($point);
+        return DeliveryFee::quote(($row['jenis_antar'] ?? 'jemput') === 'jemput_antar' ? 'jemput_antar' : 'jemput', $point, $outlet);
     }
 
     private function atomic(callable $action): mixed

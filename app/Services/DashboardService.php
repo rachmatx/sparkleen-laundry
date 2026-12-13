@@ -283,6 +283,22 @@ class DashboardService
             'bulanIni'                    => date('F Y'),
             'bulanLaluLabel'              => date('F Y', strtotime('first day of last month')),
             'chart7Hari'                  => $this->getChart7Hari(),
+            'ringkasanCabang'             => $this->getRingkasanCabang(),
         ];
+    }
+
+    /** Ringkasan per outlet/cabang untuk dashboard pemilik (kosong sebelum migration outlet). */
+    public function getRingkasanCabang(): array
+    {
+        if (!\App\Libraries\Outlets::ready()) {
+            return [];
+        }
+        $stats = OutletService::stats();
+        $rows = [];
+        foreach (\App\Libraries\Outlets::all() as $outlet) {
+            $rows[] = $outlet + ($stats[$outlet['id_outlet'] ?? 0] ?? []) + ['transaksi_bulan_ini' => 0, 'omzet_bulan_ini' => 0,
+                'transaksi_hari_ini' => 0, 'pesanan_aktif' => 0, 'jemput_aktif' => 0, 'karyawan' => 0];
+        }
+        return $rows;
     }
 }

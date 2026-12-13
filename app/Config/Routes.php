@@ -109,6 +109,19 @@ $routes->group('karyawan', ['filter' => 'role:admin,pemilik'], static function (
     $routes->post('toggle/(:num)', 'Karyawan::toggleStatus/$1');
 });
 
+// Outlet & cabang (data, jam buka, titik peta). Admin hanya mengubah data outlet yang ada.
+$routes->group('outlet', ['filter' => 'role:admin,pemilik'], static function ($routes) {
+    $routes->get('/', 'OutletCabang::index');
+    $routes->get('edit/(:num)', 'OutletCabang::edit/$1');
+    $routes->post('update/(:num)', 'OutletCabang::update/$1');
+});
+$routes->group('outlet', ['filter' => 'role:pemilik'], static function ($routes) {
+    $routes->get('create', 'OutletCabang::create');
+    $routes->post('store', 'OutletCabang::store');
+    $routes->post('toggle/(:num)', 'OutletCabang::toggle/$1');
+    $routes->post('utama/(:num)', 'OutletCabang::utama/$1');
+});
+
 // CRUD Inventaris
 $routes->group('inventaris', ['filter' => 'role:admin,kasir,pemilik'], static function ($routes) {
     $routes->get('/', 'Inventaris::index');
