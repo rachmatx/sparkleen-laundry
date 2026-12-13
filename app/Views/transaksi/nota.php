@@ -133,6 +133,12 @@
                     <td class="text-right">-<?= number_format($transaksi['diskon'], 0, ',', '.') ?></td>
                 </tr>
                 <?php endif; ?>
+                <?php if ((float) ($transaksi['ongkir'] ?? 0) > 0): ?>
+                <tr>
+                    <td>Ongkir antar jemput</td>
+                    <td class="text-right"><?= number_format($transaksi['ongkir'], 0, ',', '.') ?></td>
+                </tr>
+                <?php endif; ?>
                 <tr>
                     <td><strong>TOTAL</strong></td>
                     <td class="text-right"><strong><?= number_format($transaksi['grand_total'], 0, ',', '.') ?></strong></td>

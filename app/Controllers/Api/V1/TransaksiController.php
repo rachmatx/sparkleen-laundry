@@ -42,4 +42,14 @@ class TransaksiController extends BaseApiController
             return $this->ok($orders->nota($row));
         });
     }
+
+    public function antar(int $id)
+    {
+        return $this->handle(function () use ($id) {
+            $customer = (int) $this->customer()['id_pelanggan'];
+            (new \App\Services\DeliveryService())->request($customer, $id, $this->input());
+            $orders = new CustomerOrders();
+            return $this->ok($orders->detail($orders->own($customer, $id)), 201);
+        });
+    }
 }

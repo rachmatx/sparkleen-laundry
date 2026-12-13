@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Libraries\Mobile\ApiProblem;
 use App\Libraries\Mobile\CustomerOrders;
+use App\Libraries\Mobile\DeliveryFee;
 use App\Libraries\Mobile\GeoPoint;
 
 final class PickupService
@@ -51,8 +52,10 @@ final class PickupService
         if (!$day || $day->format('Y-m-d') !== $date || $day > $now->modify('+30 days')) $this->invalid('tgl_jemput', 'Pilih tanggal valid hingga 30 hari ke depan.');
         $scheduled = new \DateTimeImmutable($day->format('Y-m-d') . ' ' . self::SLOTS[$slot], $zone);
         if ($scheduled <= $now) $this->invalid('tgl_jemput', 'Slot penjemputan sudah lewat. Pilih jadwal berikutnya.');
+        $mode = $data['jenis_antar'] ?? 'jemput';
+        if (!in_array($mode, ['jemput', 'jemput_antar'], true)) $this->invalid('jenis_antar', 'Pilih jemput atau jemput_antar.');
 
-        return $this->atomic(function ($db) use ($customerId, $serviceId, $weight, $address, $addressId, $note, $slot, $scheduled) {
+        return $this->atomic(function ($db) use ($customerId, $serviceId, $weight, $address, $addressId, $note, $slot, $scheduled, $mode) {
             $customer = $db->query('SELECT * FROM tb_pelanggan WHERE id_pelanggan = ? FOR UPDATE', [$customerId])->getRowArray();
             if (!$customer || !(int) $customer['is_aktif']) throw new ApiProblem('AUTH_INVALID_TOKEN', 'Akun tidak aktif.', 401);
             $landmark=null; $point=null;
@@ -69,6 +72,10 @@ final class PickupService
             $estimate = (int) round((float) $service['harga_per_kg'] * $weight);
             if ($estimate > 99999999) $this->invalid('berat_perkiraan', 'Estimasi biaya melebihi batas transaksi. Hubungi outlet.');
             $snapshot = GeoPoint::hasColumns('tb_permintaan_jemput') ? ['latitude' => $point['latitude'] ?? null, 'longitude' => $point['longitude'] ?? null] : [];
+            if (DeliveryService::ready()) {
+                // Ongkir resmi dihitung server; jarak_km/ongkir dari app hanya perkiraan.
+                $snapshot += ['jenis_antar' => $mode] + DeliveryFee::quote($mode, $point);
+            }
             $db->table('tb_permintaan_jemput')->insert($snapshot + [
                 'id_pelanggan' => $customerId, 'active_customer_id' => $customerId,
                 'id_layanan' => $serviceId, 'nama_layanan' => $service['nama_layanan'],
@@ -147,15 +154,23 @@ final class PickupService
                 if ($row['status'] !== 'diproses') throw new ApiProblem('INVALID_REQUEST_STATE', 'Proses penjemputan sebelum menerima cucian.', 409);
                 if (!$customer || !(int) $customer['is_aktif']) throw new ApiProblem('VALIDATION_ERROR', 'Pelanggan tidak aktif. Hubungi admin.', 422);
                 $weight = $this->weight($data['berat_aktual'] ?? null, 'berat_aktual');
+                $delivery = DeliveryService::ready();
+                $fee = $delivery ? ($data['ongkir'] ?? null) : 0;
+                if ($fee === null) $fee = $row['ongkir'] === null ? 0 : (int) $row['ongkir'];
+                if (!is_int($fee) || $fee < 0 || $fee > 1000000) $this->invalid('ongkir', 'Ongkir harus antara Rp0 dan Rp1.000.000.');
                 $service = $db->table('tb_layanan')->where('id_layanan', $row['id_layanan'])->where('is_aktif', 1)->get()->getRowArray();
                 if (!$service) $this->invalid('id_layanan', 'Layanan sudah tidak tersedia. Tolak permintaan dan hubungi pelanggan.');
                 if ($weight * (float) $service['harga_per_kg'] > 99999999) $this->invalid('berat_aktual', 'Total biaya melebihi batas transaksi.');
                 $result = (new TransaksiService())->prosesTransaksiBaru([
-                    'poin_ditebus' => 0,
+                    'poin_ditebus' => 0, 'ongkir' => $fee,
                     'tgl_selesai_estimasi' => date('Y-m-d H:i:s', strtotime('+' . max(0, (int) $service['estimasi_hari']) . ' days')),
                 ], $employeeId, [['id_layanan' => $row['id_layanan'], 'berat' => $weight]], $customer);
                 if (!$result['success']) throw new \RuntimeException('Unable to create pickup transaction.');
                 // The sale service's nested transaction does not commit this outer unit.
+                if ($delivery && ($row['jenis_antar'] ?? 'jemput') === 'jemput_antar') {
+                    (new DeliveryService())->createForPickup($db, $row, (int) $result['id_transaksi'], $fee);
+                }
+                if ($delivery) $updates['ongkir'] = $fee;
                 $updates += ['status' => 'dikonfirmasi', 'active_customer_id' => null, 'id_transaksi' => $result['id_transaksi']];
             }
             $db->table('tb_permintaan_jemput')->where('id_permintaan', $id)->update($updates);
@@ -197,6 +212,9 @@ final class PickupService
             'catatan' => $row['catatan'], 'id_transaksi' => $row['id_transaksi'] === null ? null : (int) $row['id_transaksi'],
             'alasan_penolakan' => $row['alasan_penolakan'], 'created_at' => CustomerOrders::iso($row['created_at']),
             'latitude' => $point['latitude'] ?? null, 'longitude' => $point['longitude'] ?? null,
+            'jenis_antar' => $row['jenis_antar'] ?? 'jemput',
+            'jarak_km' => isset($row['jarak_km']) ? (float) $row['jarak_km'] : null,
+            'ongkir' => isset($row['ongkir']) ? (int) $row['ongkir'] : null,
         ];
     }
 }

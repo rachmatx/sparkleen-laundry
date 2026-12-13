@@ -54,6 +54,12 @@
                     </a>
                 </li>
 
+                <li class="nav-item">
+                    <a href="<?= base_url('/pengantaran') ?>" class="nav-link <?= ($activeMenu ?? '') == 'pengantaran' ? 'active' : '' ?>">
+                        <i class="nav-icon fas fa-shipping-fast"></i><p>Antrean Antar</p>
+                    </a>
+                </li>
+
                 <!-- ===================================================== -->
                 <!-- MASTER DATA                                           -->
                 <!-- ===================================================== -->

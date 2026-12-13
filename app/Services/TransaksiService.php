@@ -519,8 +519,12 @@ class TransaksiService
                 $grand_total = 0;
             }
 
-            // Perolehan poin baru
+            // Perolehan poin baru (dari biaya cucian, tanpa ongkir)
             $poin_diperoleh = (int)floor($grand_total / 10000);
+
+            // Ongkir antar jemput masuk ke tagihan yang sama.
+            $ongkir = max(0, (int)($postData['ongkir'] ?? 0));
+            $grand_total += $ongkir;
 
             $pin_plain = (string)random_int(1000, 9999);
             $dataTransaksi = [
@@ -534,6 +538,7 @@ class TransaksiService
                 'poin_ditebus'         => $poin_ditebus,
                 'poin_diperoleh'       => $poin_diperoleh,
                 'grand_total'          => $grand_total,
+            ] + ($ongkir > 0 ? ['ongkir' => $ongkir] : []) + [
                 'id_status_transaksi'  => StatusTransaksi::MENUNGGU,
                 'id_status_pembayaran' => StatusPembayaran::BELUM,
                 'pin_pengambilan'      => $pin_plain,
