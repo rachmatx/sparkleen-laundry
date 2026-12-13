@@ -207,7 +207,8 @@ class Database extends Config
             $this->default['database'] = getenv('MYSQLDATABASE') ?: getenv('MYSQL_DATABASE') ?: 'railway';
             $this->default['username'] = getenv('MYSQLUSER') ?: getenv('MYSQL_USER') ?: 'root';
             $this->default['password'] = getenv('MYSQLPASSWORD') ?: getenv('MYSQL_PASSWORD') ?: '';
-            $this->default['port']     = getenv('MYSQLPORT') ?: getenv('MYSQL_PORT') ?: 3306;
+            // Env vars are strings; mysqli requires ?int for the port argument.
+            $this->default['port']     = (int) (getenv('MYSQLPORT') ?: getenv('MYSQL_PORT') ?: 3306);
         }
     }
 }
