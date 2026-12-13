@@ -30,10 +30,13 @@ class WhatsApp extends BaseConfig
     {
         parent::__construct();
 
-        $this->enabled      = filter_var(env('whatsapp.enabled', $this->enabled), FILTER_VALIDATE_BOOLEAN);
-        $this->provider     = (string) env('whatsapp.provider', $this->provider);
-        $this->apiToken     = (string) env('whatsapp.apiToken', $this->apiToken);
-        $this->apiUrl       = (string) env('whatsapp.apiUrl', $this->apiUrl);
-        $this->businessName = (string) env('whatsapp.businessName', $this->businessName);
+        // Dotted keys work in .env files; hosting platforms (Railway) only
+        // allow underscore variable names, so accept those as fallback.
+        $enabledEnv         = getenv('WHATSAPP_ENABLED');
+        $this->enabled      = filter_var(env('whatsapp.enabled', $enabledEnv !== false ? $enabledEnv : $this->enabled), FILTER_VALIDATE_BOOLEAN);
+        $this->provider     = (string) env('whatsapp.provider', getenv('WHATSAPP_PROVIDER') ?: $this->provider);
+        $this->apiToken     = (string) env('whatsapp.apiToken', getenv('WHATSAPP_API_TOKEN') ?: $this->apiToken);
+        $this->apiUrl       = (string) env('whatsapp.apiUrl', getenv('WHATSAPP_API_URL') ?: $this->apiUrl);
+        $this->businessName = (string) env('whatsapp.businessName', getenv('WHATSAPP_BUSINESS_NAME') ?: $this->businessName);
     }
 }
