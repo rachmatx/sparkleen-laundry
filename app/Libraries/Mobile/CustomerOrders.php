@@ -105,6 +105,7 @@ final class CustomerOrders
         }
         return $this->summary($row) + ['tgl_selesai_aktual' => self::iso($row['tgl_selesai_aktual']),
             'total_biaya' => self::money($row['total_biaya']), 'diskon' => self::money($row['diskon']),
+            'ongkir' => self::money($row['ongkir'] ?? 0), 'antar' => \App\Services\DeliveryService::forOrder($id),
             'status_pembayaran' => $row['status_pembayaran'] ?? 'belum', 'metode_pembayaran' => $row['metode_pembayaran'],
             'sisa_tagihan' => max(0, self::money($row['grand_total']) - array_sum(array_column($payments, 'nominal_bayar'))),
             'pin_pengambilan' => $row['pin_pengambilan'], 'items' => $this->items($id), 'pembayaran' => $payments, 'timeline' => $timeline];
@@ -114,7 +115,7 @@ final class CustomerOrders
     {
         return ['outlet' => self::outlet(), 'no_nota' => $row['no_nota'], 'tanggal' => self::iso($row['tgl_masuk']),
             'items' => $this->items((int) $row['id_transaksi']), 'subtotal' => self::money($row['total_biaya']),
-            'diskon' => self::money($row['diskon']), 'grand_total' => self::money($row['grand_total']),
+            'diskon' => self::money($row['diskon']), 'ongkir' => self::money($row['ongkir'] ?? 0), 'grand_total' => self::money($row['grand_total']),
             'metode' => $row['metode_pembayaran'], 'status_pembayaran' => $row['status_pembayaran'] ?? 'belum'];
     }
 

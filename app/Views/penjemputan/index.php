@@ -94,6 +94,15 @@ $hariIni = new DateTimeImmutable('today');
                                 <td>
                                     <?= esc($row['nama_layanan']) ?><br>
                                     <small class="text-muted">Perkiraan <?= esc(number_format((float) $row['berat_perkiraan'], 2, ',', '.')) ?> kg · Rp <?= number_format((int) $row['estimasi_harga'], 0, ',', '.') ?></small>
+                                    <?php $jenis = $row['jenis_antar'] ?? 'jemput'; ?>
+                                    <br><span class="badge <?= $jenis === 'jemput_antar' ? 'text-bg-primary' : 'text-bg-light border' ?>"><?= esc(\App\Libraries\Mobile\DeliveryFee::LABELS[$jenis] ?? $jenis) ?></span>
+                                    <small class="text-muted">
+                                        <?php if (isset($row['ongkir']) && $row['ongkir'] !== null): ?>
+                                            <?= isset($row['jarak_km']) && $row['jarak_km'] !== null ? esc(\App\Libraries\Mobile\DeliveryFee::billedKm((float) $row['jarak_km'])) . ' km · ' : '' ?>ongkir Rp <?= number_format((int) $row['ongkir'], 0, ',', '.') ?>
+                                        <?php elseif (array_key_exists('jenis_antar', $row)): ?>
+                                            ongkir ditentukan kasir
+                                        <?php endif ?>
+                                    </small>
                                 </td>
                                 <td class="text-center">
                                     <span class="badge <?= $badge[$row['status']] ?? 'text-bg-secondary' ?>"><?= esc($labels[$row['status']] ?? $row['status']) ?></span>
@@ -111,7 +120,9 @@ $hariIni = new DateTimeImmutable('today');
                                                 data-bs-toggle="modal" data-bs-target="#modalTerima"
                                                 data-action="<?= site_url('penjemputan/' . (int) $row['id_permintaan'] . '/konfirmasi') ?>"
                                                 data-nama="<?= esc($row['nama_pelanggan']) ?>"
-                                                data-perkiraan="<?= esc(number_format((float) $row['berat_perkiraan'], 2, ',', '.')) ?>">
+                                                data-perkiraan="<?= esc(number_format((float) $row['berat_perkiraan'], 2, ',', '.')) ?>"
+                                                data-ongkir="<?= isset($row['ongkir']) && $row['ongkir'] !== null ? (int) $row['ongkir'] : '' ?>"
+                                                data-jenis="<?= esc(\App\Libraries\Mobile\DeliveryFee::LABELS[$row['jenis_antar'] ?? 'jemput'] ?? '') ?>">
                                             <i class="fas fa-receipt"></i>
                                         </button>
                                         <?php endif ?>
@@ -167,6 +178,14 @@ $hariIni = new DateTimeImmutable('today');
                         <input type="number" id="beratAktual" name="berat_aktual" class="form-control" min="0.1" max="100" step="0.01" inputmode="decimal" required>
                         <div class="form-text">Perkiraan dari pelanggan: <span id="terimaPerkiraan"></span> kg. Biaya akhir memakai berat aktual dan harga layanan saat ini.</div>
                     </div>
+                    <div class="mb-2">
+                        <label class="form-label fw-semibold" for="ongkirTerima">Ongkir <span id="terimaJenis" class="text-muted fw-normal"></span></label>
+                        <div class="input-group">
+                            <span class="input-group-text">Rp</span>
+                            <input type="text" id="ongkirTerima" name="ongkir" class="form-control" inputmode="numeric" pattern="[0-9.]*" placeholder="0">
+                        </div>
+                        <div class="form-text">Terisi otomatis dari jarak titik pelanggan ke outlet. Ongkir masuk ke total nota.</div>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
@@ -206,6 +225,8 @@ $hariIni = new DateTimeImmutable('today');
         document.getElementById('formTerima').action = btn.dataset.action;
         document.getElementById('terimaNama').textContent = btn.dataset.nama;
         document.getElementById('terimaPerkiraan').textContent = btn.dataset.perkiraan;
+        document.getElementById('ongkirTerima').value = btn.dataset.ongkir || '';
+        document.getElementById('terimaJenis').textContent = btn.dataset.jenis ? '(' + btn.dataset.jenis + ')' : '';
     });
     document.getElementById('modalTolak').addEventListener('show.bs.modal', function (e) {
         const btn = e.relatedTarget;

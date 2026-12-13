@@ -212,6 +212,7 @@ $routes->group('api/v1', ['namespace' => 'App\Controllers\Api\V1', 'filter' => '
         $routes->get('transaksi', 'TransaksiController::index');
         $routes->get('transaksi/(:num)', 'TransaksiController::show/$1');
         $routes->get('transaksi/(:num)/nota', 'TransaksiController::nota/$1');
+        $routes->post('transaksi/(:num)/antar', 'TransaksiController::antar/$1');
         $routes->get('transaksi/(:num)/pembayaran', 'PembayaranController::show/$1');
         $routes->post('transaksi/(:num)/pembayaran', 'PembayaranController::create/$1');
         $routes->post('transaksi/(:num)/pembayaran/sinkronisasi', 'PembayaranController::sync/$1');
@@ -223,3 +224,5 @@ $routes->group('api/v1', ['namespace' => 'App\Controllers\Api\V1', 'filter' => '
 // Pickup queue uses cashier sessions/roles and the existing web CSRF filter.
 $routes->get('penjemputan', 'Penjemputan::index', ['filter' => 'role:admin,kasir,pemilik']);
 $routes->post('penjemputan/(:num)/(:segment)', 'Penjemputan::update/$1/$2', ['filter' => 'role:admin,kasir']);
+$routes->get('pengantaran', 'Pengantaran::index', ['filter' => 'role:admin,kasir,pemilik']);
+$routes->post('pengantaran/(:num)/(:segment)', 'Pengantaran::update/$1/$2', ['filter' => 'role:admin,kasir']);
