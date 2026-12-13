@@ -113,17 +113,24 @@ final class CustomerOrders
 
     public function nota(array $row): array
     {
-        return ['outlet' => self::outlet(), 'no_nota' => $row['no_nota'], 'tanggal' => self::iso($row['tgl_masuk']),
+        return ['outlet' => self::outletFor($row), 'no_nota' => $row['no_nota'], 'tanggal' => self::iso($row['tgl_masuk']),
             'items' => $this->items((int) $row['id_transaksi']), 'subtotal' => self::money($row['total_biaya']),
             'diskon' => self::money($row['diskon']), 'ongkir' => self::money($row['ongkir'] ?? 0), 'grand_total' => self::money($row['grand_total']),
             'metode' => $row['metode_pembayaran'], 'status_pembayaran' => $row['status_pembayaran'] ?? 'belum'];
     }
 
+    /** GET /outlet: outlet utama (bentuk lama) + daftar cabang aktif. */
     public static function outlet(): array
     {
-        $config = config('Outlet');
-        $point = GeoPoint::of(trim((string) ($config->latitude ?? '')), trim((string) ($config->longitude ?? '')));
-        return ['nama' => $config->nama, 'no_wa' => $config->noWa, 'alamat' => $config->alamat, 'jam_buka' => $config->jamBuka, 'jam_tutup' => $config->jamTutup,
-            'latitude' => $point['latitude'] ?? null, 'longitude' => $point['longitude'] ?? null];
+        return \App\Libraries\Outlets::api(\App\Libraries\Outlets::main())
+            + ['cabang' => array_map(\App\Libraries\Outlets::api(...), array_values(array_filter(
+                \App\Libraries\Outlets::all(true), static fn ($o) => $o['id_outlet'] !== null)))];
+    }
+
+    /** Outlet tempat transaksi dicatat (untuk nota). */
+    public static function outletFor(array $row): array
+    {
+        $outlet = \App\Libraries\Outlets::find(isset($row['id_outlet']) ? (int) $row['id_outlet'] : null) ?? \App\Libraries\Outlets::main();
+        return \App\Libraries\Outlets::api($outlet);
     }
 }

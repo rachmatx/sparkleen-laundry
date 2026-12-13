@@ -27,11 +27,13 @@ final class DeliveryFee
     }
 
     /**
+     * Tanpa $outlet dipakai cabang aktif terdekat (lihat Outlets::nearest).
+     *
      * @return array{jarak_km: float|null, ongkir: int|null} null bila titik outlet/pelanggan belum ada.
      */
-    public static function quote(string $mode, ?array $customer): array
+    public static function quote(string $mode, ?array $customer, ?array $outlet = null): array
     {
-        $outlet = CustomerOrders::outlet();
+        $outlet ??= \App\Libraries\Outlets::nearest($customer);
         if ($customer === null || $outlet['latitude'] === null || $outlet['longitude'] === null) {
             return ['jarak_km' => null, 'ongkir' => null];
         }

@@ -125,7 +125,7 @@ final class PickupRequestsTest extends CIUnitTestCase
         $this->api('POST', 'permintaan/' . $id . '/batal')->assertStatus(409);
         $this->api('POST', 'permintaan', $this->body())->assertStatus(409);
         $this->db->table('tb_layanan')->where('id_layanan', 1)->update(['harga_per_kg' => 9000]);
-        $this->staff($id, 'konfirmasi', ['berat_aktual' => '5', 'poin_ditebus' => 20]);
+        $this->staff($id, 'konfirmasi', ['berat_aktual' => '5', 'poin_ditebus' => 20, 'ongkir' => '0']);
         $request = (new PickupService())->get($id);
         $this->assertSame('dikonfirmasi', $request['status']);
         $this->assertNotNull($request['id_transaksi']);
@@ -157,7 +157,7 @@ final class PickupRequestsTest extends CIUnitTestCase
     public function testPaginationFiltersAndInvalidStateDoNotCreateTransactions(): void
     {
         $id = $this->makeRequest();
-        $this->staff($id, 'konfirmasi', ['berat_aktual' => '5']);
+        $this->staff($id, 'konfirmasi', ['berat_aktual' => '5', 'ongkir' => '0']);
         $this->assertSame(1, $this->db->table('tb_transaksi')->countAllResults());
         $response = $this->api('GET', 'permintaan?status=aktif&per_page=1&page=1');
         $response->assertStatus(200);
@@ -174,7 +174,7 @@ final class PickupRequestsTest extends CIUnitTestCase
         $this->staff($id, 'proses');
         $before = $this->db->table('tb_pelanggan')->where('id_pelanggan', 1)->get()->getRowArray();
         $this->db->query("CREATE TRIGGER fixture_reject_pickup BEFORE UPDATE ON tb_permintaan_jemput FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Test pickup failure'");
-        try { $this->staff($id, 'konfirmasi', ['berat_aktual' => '5']); }
+        try { $this->staff($id, 'konfirmasi', ['berat_aktual' => '5', 'ongkir' => '0']); }
         finally { $this->db->query('DROP TRIGGER fixture_reject_pickup'); }
         $this->assertSame('diproses', (new PickupService())->get($id)['status']);
         $this->assertSame(1, $this->db->table('tb_transaksi')->countAllResults());

@@ -8,7 +8,7 @@ if (trim(fgets(STDIN)) !== 'GO') exit(3);
 echo "STARTING\n"; flush();
 try {
     $service = new \App\Services\PickupService();
-    $result = $input['kind'] === 'create' ? $service->create(1, $input['body']) : $service->act($input['id'], 1, 'konfirmasi', ['berat_aktual' => 5]);
+    $result = $input['kind'] === 'create' ? $service->create(1, $input['body']) : $service->act($input['id'], 1, 'konfirmasi', ['berat_aktual' => 5, 'ongkir' => 0]);
     echo json_encode(['success' => true, 'data' => $result], JSON_THROW_ON_ERROR) . "\n";
 } catch (\App\Libraries\Mobile\ApiProblem $error) {
     echo json_encode(['success' => false, 'code' => $error->apiCode], JSON_THROW_ON_ERROR) . "\n";

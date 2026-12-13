@@ -468,6 +468,18 @@ class TransaksiService
      * @param array $pelanggan  Data pelanggan
      * @return array{success: bool, message?: string, id_transaksi?: int, pin_pengambilan?: string}
      */
+    /** Cabang transaksi: dari permintaan jemput, atau penempatan kasir (kosong = outlet utama). */
+    private function outletColumn(array $postData, int $idKasir): array
+    {
+        if (!\App\Libraries\Outlets::linked('tb_transaksi')) {
+            return [];
+        }
+        $id = isset($postData['id_outlet']) ? (int) $postData['id_outlet'] : 0;
+        $outlet = $id > 0 ? \App\Libraries\Outlets::find($id) : null;
+        $outlet ??= \App\Libraries\Outlets::forEmployee($idKasir);
+        return $outlet['id_outlet'] === null ? [] : ['id_outlet' => $outlet['id_outlet']];
+    }
+
     public function prosesTransaksiBaru(array $postData, int $id_kasir, array $itemsTemp, array $pelanggan): array
     {
         $db = \Config\Database::connect();
@@ -538,7 +550,7 @@ class TransaksiService
                 'poin_ditebus'         => $poin_ditebus,
                 'poin_diperoleh'       => $poin_diperoleh,
                 'grand_total'          => $grand_total,
-            ] + ($ongkir > 0 ? ['ongkir' => $ongkir] : []) + [
+            ] + ($ongkir > 0 ? ['ongkir' => $ongkir] : []) + $this->outletColumn($postData, $id_kasir) + [
                 'id_status_transaksi'  => StatusTransaksi::MENUNGGU,
                 'id_status_pembayaran' => StatusPembayaran::BELUM,
                 'pin_pengambilan'      => $pin_plain,

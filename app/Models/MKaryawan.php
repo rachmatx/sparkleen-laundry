@@ -13,7 +13,7 @@ class MKaryawan extends Model
 
     protected $allowedFields = [
         'nama_karyawan', 'username', 'password',
-        'id_level', 'no_telp', 'email', 'gaji_pokok', 'is_aktif',
+        'id_level', 'no_telp', 'email', 'gaji_pokok', 'is_aktif', 'id_outlet',
     ];
 
     protected $useTimestamps = true;
